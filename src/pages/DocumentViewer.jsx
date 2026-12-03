@@ -1,6 +1,13 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { Link, useParams } from "react-router";
-import { ArrowLeft, Printer, Share2, CheckCircle, Check } from "lucide-react";
+import {
+  ArrowLeft,
+  Printer,
+  Share2,
+  Download,
+  CheckCircle,
+} from "lucide-react";
+import html2pdf from "html2pdf.js";
 import { useAuth } from "../context/AuthContext";
 import {
   getInvoices,
@@ -12,9 +19,11 @@ import {
 const DocumentViewer = ({ type = "invoice" }) => {
   const { id } = useParams();
   const { currentUser } = useAuth();
+  const documentRef = useRef(null);
   const [doc, setDoc] = useState(null);
   const [business, setBusiness] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [isDownloading, setIsDownloading] = useState(false);
 
   const isProforma = type === "proforma";
   const label = isProforma ? "Pro Forma" : "Invoice";
@@ -113,6 +122,44 @@ const DocumentViewer = ({ type = "invoice" }) => {
     }
   };
 
+  const handleDownloadPdf = async () => {
+    if (!documentRef.current || isDownloading) return;
+    try {
+      setIsDownloading(true);
+      const element = documentRef.current;
+
+      const opt = {
+        margin: 10,
+        filename: `${docNumber || label}.pdf`,
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: "#ffffff",
+          onclone: (clonedDoc) => {
+            clonedDoc.querySelectorAll("*").forEach((el) => {
+              const style = clonedDoc.defaultView.getComputedStyle(el);
+              if (style.color.includes("oklch")) el.style.color = "#111827";
+              if (style.backgroundColor.includes("oklch")) {
+                el.style.backgroundColor = "#ffffff";
+              }
+              if (style.borderColor.includes("oklch")) {
+                el.style.borderColor = "#d1d5db";
+              }
+            });
+          },
+        },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      };
+      await html2pdf().set(opt).from(element).save();
+    } catch (err) {
+      console.error("PDF download failed:", err);
+      alert("Failed to generate PDF. Please try again.");
+    } finally {
+      setIsDownloading(false);
+    }
+  };
+
   const handlePrint = () => {
     window.print();
   };
@@ -168,16 +215,29 @@ const DocumentViewer = ({ type = "invoice" }) => {
 
           <button
             type="button"
+            onClick={handleDownloadPdf}
+            disabled={isDownloading}
+            className="flex items-center gap-2 px-4 py-2 border border-gray-300 bg-white rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition cursor-pointer shadow-sm disabled:opacity-50"
+          >
+            <Download size={16} />
+            {isDownloading ? "Downloading..." : "Download PDF"}
+          </button>
+
+          <button
+            type="button"
             onClick={handlePrint}
             className="flex items-center gap-2 px-4 py-2 bg-gray-900 text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition cursor-pointer shadow-sm"
           >
-            <Printer size={16} /> Print / Download PDF
+            <Printer size={16} /> Print
           </button>
         </div>
       </div>
 
       {/* Document Canvas */}
-      <div className="max-w-4xl mx-auto bg-white border border-gray-700 rounded-xl p-8 sm:p-12 shadow-sm print:shadow-none print:border-none print:p-0 print:max-w-full">
+      <div
+        ref={documentRef}
+        className="max-w-4xl mx-auto bg-white border border-gray-700 rounded-xl p-8 sm:p-12 shadow-sm print:shadow-none print:border-none print:p-0 print:max-w-full"
+      >
         {/* Header */}
         <div className="flex justify-between items-start border-b border-gray-200 pb-8">
           <div>
@@ -331,8 +391,8 @@ const DocumentViewer = ({ type = "invoice" }) => {
                       {lineGstAmount.toLocaleString("en-IN", {
                         minimumFractionDigits: 2,
                         maximumFractionDigits: 2,
-                      })}{" "} <br />
-                      ({gstPercent}%)
+                      })}{" "}
+                      <br />({gstPercent}%)
                     </td>
                     <td className="border border-gray-300 p-3 font-semibold text-gray-900 text-right tabular-nums">
                       ₹
