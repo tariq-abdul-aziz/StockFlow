@@ -169,7 +169,7 @@ export const getSerialBatches = async (userId) => {
 
 export const saveSerialBatch = async (userId, batchData) => {
   const docId = String(batchData.id || Date.now());
-  const batchRef = ref(db(db, `users/${userId}/serialBatches/${docId}`));
+  const batchRef = ref(db, `users/${userId}/serialBatches/${docId}`);
   const payload = {
     ...batchData,
     id: docId,

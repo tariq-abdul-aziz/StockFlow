@@ -3,6 +3,7 @@ import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router";
 import { getProducts } from "../services/firestoreService";
 import { Link } from "react-router";
+import DeleteButton from "../components/DeleteButton";
 
 const Inventory = () => {
   // Temporary product data
@@ -551,6 +552,17 @@ const Inventory = () => {
                             >
                               Stock Out
                             </button>
+
+                            <DeleteButton
+                              collectionName="products"
+                              itemId={product.id}
+                              itemName={product.productName}
+                              onSuccess={() =>
+                                setProducts((prev) =>
+                                  prev.filter((item) => item.id !== product.id),
+                                )
+                              }
+                            />
                           </div>
                         </td>
                       </tr>
