@@ -29,7 +29,12 @@ export const saveProduct = async (userId, productData) => {
   return payload;
 };
 
-export const updateProductStock = async (userId, productId, newStock, historyEntry) => {
+export const updateProductStock = async (
+  userId,
+  productId,
+  newStock,
+  historyEntry,
+) => {
   const productRef = ref(db, `users/${userId}/products/${productId}`);
   const snap = await get(productRef);
 
@@ -49,7 +54,7 @@ export const getCustomers = async (userId) => {
   try {
     const customerRef = ref(db, `users/${userId}/customers`);
     const snapshot = await get(customerRef);
-    if (!snapshot.exists()) return[];
+    if (!snapshot.exists()) return [];
     const val = snapshot.val();
     return val ? Object.values(val) : [];
   } catch (err) {
@@ -109,7 +114,7 @@ export const getProformas = async (userId) => {
   try {
     const proformasRef = ref(db, `users/${userId}/proformas`);
     const snapshot = await get(proformasRef);
-    if (!snapshot.exists()) return[];
+    if (!snapshot.exists()) return [];
     const list = Object.values(snapshot.val());
     return list.reverse();
   } catch (err) {
@@ -147,7 +152,8 @@ export const getBusinessSetting = async (userId) => {
 export const saveBusinessSettings = async (userId, settingsData) => {
   const settingsRef = ref(db, `users/${userId}/settings`);
   const payload = {
-    ...settingsData, updatedAt: new Date().toISOString(),
+    ...settingsData,
+    updatedAt: new Date().toISOString(),
   };
   await set(settingsRef, payload);
   return payload;
@@ -177,4 +183,44 @@ export const saveSerialBatch = async (userId, batchData) => {
   };
   await set(batchRef, payload);
   return payload;
+};
+
+export const restoreStockFromInvoice = async (userId, invoice) => {
+  const items = invoice?.items || [];
+  const formattedDate = new Date().toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+  });
+
+  for (const item of items) {
+    const productId = item.productId || item.id;
+    const qty = Number(item.quantity || 0);
+    if (!productId || qty <= 0) continue;
+
+    const prodRef = ref(db, `users/${userId}/products/${String(productId)}`);
+    const snap = await get(prodRef);
+    if (!snap.exists()) continue;
+
+    const prod = snap.val();
+    const restoredStock = Number(prod.currentStock || 0) + qty;
+    const restoredSerials =
+      prod.serialTracking && item.selectedSerials?.length
+        ? [...new Set([...(prod.serialNumbers || []), ...item.selectedSerials])]
+        : prod.serialNumbers || [];
+
+    const historyEntry = {
+      id: Date.now() + Math.random(),
+      date: formattedDate,
+      type: "Stock In",
+      reason: `Invoice Deleted (${invoice.invoiceNumber || invoice.id})`,
+      quantity: qty,
+    };
+
+    await update(prodRef, {
+      currentStock: restoredStock,
+      serialNumbers: restoredSerials,
+      stockHistory: [historyEntry, ...(prod.stockHistory || [])],
+      updatedAt: new Date().toISOString(),
+    });
+  }
 };

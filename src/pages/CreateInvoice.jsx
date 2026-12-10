@@ -9,6 +9,7 @@ import { useAuth } from "../context/AuthContext";
 import {
   getCustomers,
   getInvoices,
+  getNextInvoiceNumber,
   getProducts,
   saveCustomer,
   saveInvoice,
@@ -71,6 +72,7 @@ const CreateInvoice = () => {
           getCustomers(currentUser.uid),
           getProducts(currentUser.uid),
           getInvoices(currentUser.uid),
+          getNextInvoiceNumber(currentUser.uid),
         ]);
 
         setSavedCustomers(custList);
@@ -80,8 +82,11 @@ const CreateInvoice = () => {
         let maxNum = 0;
         invList.forEach((inv) => {
           const num = Number((inv.invoiceNumber || "").replace("INV-", ""));
-          if (!isNaN(num) && num > maxNum) maxNum = num;
+          if (!isNaN(num) && num > maxExisting) maxExisting = num;
         });
+
+        const counterNum = Number((nextFromCounter || "").replace("INV-", "")) || 1;
+        const finalNextNum = Math.max(counterNum, maxExisting + 1);
 
         setInvoiceDetails({
           invoiceNumber: `INV-${String(maxNum + 1).padStart(3, "0")}`,
